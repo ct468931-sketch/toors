@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SQLi CONSOLE // DVWA INJECTION</title>
+<style>
+  :root {
+    --bg: #04060b;
+    --bg-2: #070d16;
+    --panel: rgba(7, 13, 22, 0.78);
+    --line: rgba(0, 240, 255, 0.22);
+    --line-strong: rgba(0, 240, 255, 0.55);
+    --cyan: #00f0ff;
+    --magenta: #ff2bd6;
+    --lime: #b6ff3b;
+    --amber: #ffc23b;
+    --red: #ff3456;
+    --txt: #c9f6ff;
+    --dim: #5f8496;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--txt);
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ================= 背景层（由远及近） ================= */
+
+  /* 1. 深空辉光底 */
+  .bg-deep {
+    position: fixed;
+    inset: 0;
+    z-index: -6;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(0, 240, 255, 0.10), transparent 65%),
+      radial-gradient(800px 480px at 92% 108%, rgba(255, 43, 214, 0.11), transparent 62%),
+      radial-gradient(1200px 700px at 50% 42%, rgba(28, 78, 118, 0.16), transparent 72%),
+      linear-gradient(180deg, #04060b 0%, #050a12 55%, #04060b 100%);
+  }
+
+  /* 2. 地平线上的巨型光晕（synthwave sun） */
+  .sun {
+    position: fixed;
+    left: 50%;
+    top: 4vh;
+    width: 80vw;
+    height: 38vh;
+    transform: translateX(-50%);
+    z-index: -5;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 100%,
+      rgba(255, 43, 214, 0.20), rgba(0, 240, 255, 0.10) 45%, transparent 72%);
+    filter: blur(28px);
+    opacity: 0.85;
+  }
+
+  /* 3. 透视网格地板 */
+  .floor {
+    position: fixed;
+    left: -30%;
+    right: -30%;
+    bottom: -8vh;
+    height: 68vh;
+    z-index: -5;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0, 240, 255, 0.16) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 240, 255, 0.16) 1px, transparent 1px);
+    background-size: 56px 56px;
+    transform: perspective(420px) rotateX(72deg);
+    transform-origin: 50% 0%;
+    animation: floorRun 2.6s linear infinite;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, rgba(0, 0, 0, 0.12) 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, rgba(0, 0, 0, 0.12) 100%);
+    opacity: 0.55;
+  }
+
+  /* 3b. 地板上稀疏的洋红分区线，制造纵深刻度 */
+  .floor::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 43, 214, 0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 43, 214, 0.12) 1px, transparent 1px);
+    background-size: 224px 224px;
+    animation: floorRunBig 3.6s linear infinite;
+  }
+
+  @keyframes floorRun {
+    from { background-position: 0 0, 0 0; }
+    to   { background-position: 0 56px, 0 0; }
+  }
+
+  @keyframes floorRunBig {
+    from { background-position: 0 0, 0 0; }
+    to   { background-position: 0 224px, 0 0; }
+  }
+
+  /* 4. 地平线光带 */
+  .horizon {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 40vh;
+    height: 1px;
+    z-index: -4;
+    pointer-events: none;
+    background: linear-gradient(90deg,
+      transparent, rgba(0, 240, 255, 0.65) 18%, rgba(255, 43, 214, 0.85) 50%,
+      rgba(0, 240, 255, 0.65) 82%, transparent);
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.55), 0 0 64px rgba(255, 43, 214, 0.30);
+    opacity: 0.45;
+    animation: horizonPulse 6.5s ease-in-out infinite;
+  }
+
+  @keyframes horizonPulse {
+    50% { opacity: 0.8; filter: brightness(1.45); }
+  }
+
+  /* 5. 常驻数据雨（满屏覆盖，四边无压暗） */
+  #rain {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -3;
+    opacity: 0.44;
+    pointer-events: none;
+  }
+
+  /* 6. 电路走线（四角，数据沿线流动） */
+  .circuit {
+    position: fixed;
+    z-index: -2;
+    pointer-events: none;
+    opacity: 0.24;
+  }
+
+  .circuit.tl { top: -30px; left: -30px; width: 440px; height: 330px; }
+  .circuit.br { right: -30px; bottom: -30px; width: 470px; height: 340px; transform: rotate(180deg); }
+
+  .circuit svg { width: 100%; height: 100%; display: block; }
+  .circuit path { fill: none; stroke: #00f0ff; stroke-width: 1; }
+
+  .circuit path.base { opacity: 0.4; }
+
+  .circuit path.flow {
+    stroke: #ff2bd6;
+    stroke-dasharray: 7 30;
+    filter: drop-shadow(0 0 4px rgba(255, 43, 214, 0.9));
+    animation: flowLine 2.6s linear infinite;
+  }
+
+  @keyframes flowLine {
+    to { stroke-dashoffset: -37; }
+  }
+
+  /* 7. 不再压暗四周：撤掉暗角层，保证数据雨与网格一直铺到屏幕四边 */
+
+  .scanlines {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.22) 3px,
+      rgba(0, 0, 0, 0.22) 4px
+    );
+    mix-blend-mode: multiply;
+    opacity: 0.55;
+  }
+
+  /* ================= 屏幕叠层 ================= */
+
+  /* HUD 取景框 */
+  .hud {
+    position: fixed;
+    inset: 0;
+    z-index: 994;
+    pointer-events: none;
+  }
+
+  .hud .corner {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    border: 0 solid rgba(0, 240, 255, 0.55);
+    filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.55));
+  }
+
+  .hud .corner.tl { top: 9px; left: 9px; border-left-width: 2px; border-top-width: 2px; }
+  .hud .corner.tr { top: 9px; right: 9px; border-right-width: 2px; border-top-width: 2px; }
+  .hud .corner.bl { bottom: 9px; left: 9px; border-left-width: 2px; border-bottom-width: 2px; }
+  .hud .corner.br { bottom: 9px; right: 9px; border-right-width: 2px; border-bottom-width: 2px; }
+
+  .hud .edge-x {
+    position: absolute;
+    left: 60px;
+    right: 60px;
+    height: 7px;
+    opacity: 0.32;
+    background-image: repeating-linear-gradient(
+      90deg, rgba(0, 240, 255, 0.65) 0 1px, transparent 1px 15px
+    );
+  }
+
+  .hud .edge-x.top { top: 9px; }
+  .hud .edge-x.bot { bottom: 9px; }
+
+  .hud .edge-y {
+    position: absolute;
+    top: 60px;
+    bottom: 60px;
+    width: 7px;
+    opacity: 0.22;
+    background-image: repeating-linear-gradient(
+      180deg, rgba(0, 240, 255, 0.55) 0 1px, transparent 1px 19px
+    );
+  }
+
+  .hud .edge-y.left { left: 9px; }
+  .hud .edge-y.right { right: 9px; }
+
+  /* 侧边竖排标记（宽屏才有空间） */
+  .hud .side-tag {
+    position: absolute;
+    top: 50%;
+    writing-mode: vertical-rl;
+    font-size: 9px;
+    letter-spacing: 0.34em;
+    text-transform: uppercase;
+    color: rgba(0, 240, 255, 0.38);
+    transform: translateY(-50%);
+    display: none;
+  }
+
+  .hud .side-tag.l { left: 14px; }
+  .hud .side-tag.r { right: 14px; transform: translateY(-50%) rotate(180deg); }
+
+  @media (min-width: 1620px) {
+    .hud .side-tag { display: block; }
+  }
+
+  /* CRT 刷新扫掠（用 transform 走合成层，避免整页重排） */
+  .sweep {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 170px;
+    z-index: 993;
+    pointer-events: none;
+    background: linear-gradient(to bottom,
+      transparent, rgba(0, 240, 255, 0.05) 42%,
+      rgba(0, 240, 255, 0.11) 50%, rgba(0, 240, 255, 0.05) 58%, transparent);
+    will-change: transform;
+    animation: sweepDown 9s linear infinite;
+  }
+
+  @keyframes sweepDown {
+    from { transform: translateY(-120vh); }
+    to   { transform: translateY(112vh); }
+  }
+
+  /* 磷光点阵 */
+  .grain {
+    position: fixed;
+    inset: 0;
+    z-index: 996;
+    pointer-events: none;
+    opacity: 0.14;
+    background-image: radial-gradient(rgba(190, 244, 255, 0.16) 1px, transparent 1px);
+    background-size: 4px 4px;
+  }
+
+  .wrap {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 22px 22px 40px;
+  }
+
+  /* ---------- header ---------- */
+  header.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    background:
+      linear-gradient(90deg, rgba(0, 240, 255, 0.07), rgba(255, 43, 214, 0.05)),
+      rgba(4, 8, 14, 0.52);
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.34em;
+    text-transform: uppercase;
+    color: #eafcff;
+    text-shadow: 0 0 8px rgba(0,240,255,.8), 0 0 26px rgba(0,240,255,.35);
+    position: relative;
+    animation: glitch 6s infinite;
+  }
+
+  @keyframes glitch {
+    0%, 92%, 100% { transform: translate(0, 0); }
+    93% { transform: translate(-1.5px, 1px); }
+    94% { transform: translate(2px, -1px); }
+    95% { transform: translate(-1px, -1px); }
+    96% { transform: translate(1px, 1px); }
+  }
+
+  .brand .sub {
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    color: var(--dim);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .led-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  @media (max-width: 980px) {
+    .hide-sm { display: none !important; }
+  }
+
+  .led {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--dim);
+  }
+
+  .led i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #26414d;
+    box-shadow: 0 0 0 1px rgba(0,240,255,.25) inset;
+  }
+
+  .led.on { color: var(--cyan); }
+  .led.on i { background: var(--cyan); box-shadow: 0 0 10px var(--cyan), 0 0 22px rgba(0,240,255,.6); }
+  .led.busy i { background: var(--amber); box-shadow: 0 0 10px var(--amber); animation: blink 0.9s steps(2, start) infinite; }
+  .led.busy { color: var(--amber); }
+  .led.bad i { background: var(--red); box-shadow: 0 0 10px var(--red); }
+  .led.bad { color: var(--red); }
+
+  @keyframes blink { 50% { opacity: 0.25; } }
+
+  /* ---------- layout ---------- */
+  .stage {
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 18px;
+    margin-top: 18px;
+  }
+
+  @media (max-width: 1080px) {
+    .stage { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .panel {
+    position: relative;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    backdrop-filter: blur(6px);
+    padding: 16px 16px 18px;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+
+  .panel::after {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 46px; height: 2px;
+    background: var(--cyan);
+    box-shadow: 0 0 12px var(--cyan);
+  }
+
+  .panel h2 {
+    margin: 0 0 14px;
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel h2::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--line-strong), transparent);
+  }
+
+  /* ---------- form ---------- */
+  .field { margin-bottom: 12px; }
+
+  .field label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 5px;
+  }
+
+  input[type="text"], input[type="number"], input[type="password"], select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    color: var(--txt);
+    background: rgba(0, 20, 30, 0.72);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 82px;
+    line-height: 1.55;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 1px rgba(0,240,255,.35), 0 0 16px rgba(0,240,255,.28);
+  }
+
+  select option { background: #061019; color: var(--txt); }
+
+  .modes { display: flex; gap: 8px; margin-bottom: 16px; }
+
+  .modes button {
+    flex: 1;
+    padding: 11px 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--dim);
+    background: rgba(0, 14, 22, 0.7);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    transition: all .15s;
+  }
+
+  .modes button:hover { color: var(--txt); border-color: var(--line-strong); }
+
+  .modes button.active {
+    color: #12040f;
+    background: linear-gradient(100deg, var(--magenta), #ff7ae6);
+    border-color: var(--magenta);
+    box-shadow: 0 0 18px rgba(255, 43, 214, 0.5);
+    font-weight: 700;
+  }
+
+  /* 模式互斥显示 */
+  body:not([data-mode="sqli"]) .only-sqli { display: none !important; }
+  body:not([data-mode="brute"]) .only-brute { display: none !important; }
+  body:not([data-mode="exec"]) .only-exec { display: none !important; }
+  body:not([data-mode="xss"]) .only-xss { display: none !important; }
+
+  /* XSS 反射结果 */
+  .poc-url {
+    display: block;
+    margin: 4px 0 10px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.55;
+    color: var(--cyan);
+    background: rgba(0, 240, 255, .07);
+    border-left: 2px solid var(--cyan);
+    word-break: break-all;
+    user-select: all;
+  }
+
+  .poc-url:hover { background: rgba(0, 240, 255, .15); }
+
+  td.payload {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #ffe36e;
+    word-break: break-all;
+  }
+
+  /* 命令执行输出 */
+  .cmdout {
+    margin: 0 0 10px;
+    border: 1px solid rgba(0, 240, 255, .18);
+    background: rgba(0, 12, 20, 0.78);
+  }
+
+  .cmdout-head {
+    padding: 5px 9px;
+    font-size: 11px;
+    color: var(--cyan);
+    background: rgba(0, 240, 255, .08);
+    border-bottom: 1px solid rgba(0, 240, 255, .16);
+    word-break: break-all;
+  }
+
+  .cmdout-body {
+    margin: 0;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    color: #cfeef7;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 320px;
+    overflow: auto;
+  }
+
+  .levels { display: flex; gap: 8px; }
+
+  .levels button {
+    flex: 1;
+    padding: 9px 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
+    background: rgba(0, 18, 26, 0.7);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    transition: all .15s;
+  }
+
+  .levels button:hover { color: var(--txt); border-color: var(--line-strong); }
+
+  .levels button.active {
+    color: #04121a;
+    background: linear-gradient(180deg, var(--cyan), #00b6c8);
+    border-color: var(--cyan);
+    box-shadow: 0 0 16px rgba(0,240,255,.55);
+    font-weight: 700;
+  }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .checks { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--txt);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check input { appearance: none; width: 14px; height: 14px; border: 1px solid var(--line-strong); background: transparent; cursor: pointer; position: relative; }
+  .check input:checked { background: var(--magenta); box-shadow: 0 0 12px rgba(255,43,214,.7); border-color: var(--magenta); }
+  .check input:checked::after { content: ""; position: absolute; inset: 3px; background: #0a0a12; }
+
+  details.adv { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  details.adv summary {
+    cursor: pointer;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--dim);
+    list-style: none;
+  }
+  details.adv summary::-webkit-details-marker { display: none; }
+  details.adv summary::before { content: "▸ "; color: var(--cyan); }
+  details.adv[open] summary::before { content: "▾ "; }
+  details.adv .body { margin-top: 12px; }
+
+  .btn-run {
+    width: 100%;
+    margin-top: 16px;
+    padding: 14px 10px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #04121a;
+    background: linear-gradient(100deg, var(--lime), var(--cyan));
+    border: none;
+    cursor: pointer;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    transition: filter .15s, transform .1s;
+  }
+
+  .btn-run:hover { filter: brightness(1.15) saturate(1.2); }
+  .btn-run:active { transform: translateY(1px); }
+  .btn-run:disabled { filter: grayscale(.7) brightness(.6); cursor: not-allowed; }
+
+  .btn-run.running {
+    background: linear-gradient(100deg, var(--magenta), var(--amber));
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 50% { filter: brightness(1.35); } }
+
+  .hint { margin-top: 10px; font-size: 10px; color: var(--dim); line-height: 1.6; letter-spacing: 0.08em; }
+  .hint kbd { border: 1px solid var(--line); padding: 0 4px; color: var(--cyan); }
+
+  /* ---------- terminal ---------- */
+  .panel.term { display: flex; flex-direction: column; min-height: 460px; padding-bottom: 12px; }
+
+  .term-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .term-bar .spacer { flex: 1; }
+
+  .mini {
+    padding: 4px 9px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    background: transparent;
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .mini:hover { color: var(--cyan); border-color: var(--cyan); }
+  .mini.on { color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,240,255,.3) inset; }
+
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    border: 1px solid rgba(0,240,255,.14);
+    background:
+      linear-gradient(180deg, rgba(0,240,255,0.035), transparent 30%),
+      rgba(2, 8, 13, 0.92);
+    font-size: 12px;
+    line-height: 1.62;
+    white-space: pre-wrap;
+    word-break: break-word;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0,240,255,.35) transparent;
+  }
+
+  #log::-webkit-scrollbar { width: 8px; }
+  #log::-webkit-scrollbar-thumb { background: rgba(0,240,255,.3); }
+  #log::-webkit-scrollbar-track { background: transparent; }
+
+  .ln { display: block; }
+  .ln .ts { color: #2f5464; margin-right: 8px; font-size: 10px; }
+  .ln.info { color: var(--cyan); }
+  .ln.ok { color: var(--lime); text-shadow: 0 0 8px rgba(182,255,59,.35); }
+  .ln.warn { color: var(--amber); }
+  .ln.err { color: var(--red); text-shadow: 0 0 8px rgba(255,52,86,.4); }
+  .ln.debug { color: #4a7386; font-size: 11px; }
+  .ln.plain { color: #8fc6d6; }
+  .ln.hl { color: #fff; text-shadow: 0 0 10px var(--magenta); }
+
+  .cursor-line::after {
+    content: "▊";
+    color: var(--cyan);
+    animation: blink 1s steps(2, start) infinite;
+  }
+
+  /* ---------- results ---------- */
+  .results { margin-top: 18px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .stat {
+    border: 1px solid var(--line);
+    background: rgba(0, 18, 26, 0.42);
+    padding: 10px 12px;
+  }
+
+  .stat .k {
+    font-size: 9px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .stat .v {
+    margin-top: 5px;
+    font-size: 15px;
+    color: #eafcff;
+    text-shadow: 0 0 10px rgba(0,240,255,.4);
+    word-break: break-all;
+  }
+
+  .stat.vuln .v { color: var(--red); text-shadow: 0 0 12px rgba(255,52,86,.55); }
+  .stat.safe .v { color: var(--lime); text-shadow: 0 0 10px rgba(182,255,59,.5); }
+
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+
+  .tab {
+    padding: 7px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--dim);
+    background: transparent;
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .tab.active { color: #04121a; background: var(--cyan); border-color: var(--cyan); }
+  .tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; background: #2b4a57; }
+  .tab.active .dot { background: #04121a; }
+  .tab.flag .dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  @media (max-width: 1080px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+  .box {
+    border: 1px solid var(--line);
+    background: rgba(0, 10, 16, 0.42);
+    padding: 12px 14px;
+    min-height: 120px;
+    max-height: 460px;
+    overflow: auto;
+  }
+
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--magenta);
+  }
+
+  .tbl { margin-bottom: 14px; }
+  .tbl .tname {
+    color: var(--cyan);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+  .tbl .tname span { color: var(--dim); font-size: 10px; }
+
+  .fl {
+    display: flex;
+    gap: 8px;
+    padding: 3px 0 3px 12px;
+    border-left: 1px solid rgba(0,240,255,.22);
+    font-size: 11px;
+  }
+  .fl b { color: #dff9ff; font-weight: 500; min-width: 120px; }
+  .fl i { color: #6ea8bc; font-style: normal; }
+  .fl em { color: var(--amber); font-style: normal; font-size: 10px; }
+
+  table.dump {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  table.dump th, table.dump td {
+    border: 1px solid rgba(0,240,255,.16);
+    padding: 5px 8px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  table.dump th {
+    background: rgba(0,240,255,.1);
+    color: var(--cyan);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    position: sticky;
+    top: 0;
+  }
+  table.dump tr:nth-child(even) td { background: rgba(0,240,255,.03); }
+  table.dump td.pw { color: var(--magenta); }
+
+  .empty { color: var(--dim); font-size: 11px; letter-spacing: 0.1em; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    border: 1px solid currentColor;
+  }
+  .badge.vuln { color: var(--red); box-shadow: 0 0 14px rgba(255,52,86,.35) inset; }
+  .badge.safe { color: var(--lime); box-shadow: 0 0 14px rgba(182,255,59,.25) inset; }
+
+  /* 命中凭据：逐字段精确展示 */
+  .creds {
+    margin: 12px 0 4px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 43, 214, 0.45);
+    background: rgba(255, 43, 214, 0.06);
+    box-shadow: 0 0 20px rgba(255, 43, 214, 0.14) inset;
+  }
+
+  .creds-title {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--magenta);
+    margin-bottom: 8px;
+  }
+
+  .creds-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    margin: 3px 0;
+    font-size: 12px;
+  }
+
+  .creds-k {
+    min-width: 68px;
+    color: var(--dim);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .creds-v {
+    color: #eafcff;
+    font-family: var(--mono);
+    word-break: break-all;
+    user-select: all;
+  }
+
+  .creds-v.pw { color: var(--magenta); }
+
+  footer.foot {
+    margin-top: 22px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
+    flex-wrap: wrap;
+    text-shadow: 0 0 6px rgba(4, 8, 14, 0.95);   /* 无暗角后压一层字影，保证可读 */
+  }
+
+  .ver {
+    position: fixed;
+    right: 14px;
+    bottom: 10px;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: rgba(0,240,255,.28);
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .floor, .floor::after, .horizon, .sweep, .circuit path.flow,
+    .brand h1, .btn-run.running, .led.busy i, .cursor-line::after {
+      animation: none !important;
+    }
+    .grain { opacity: 0.08; }
+  }
+</style>
+</head>
+
+<body data-mode="sqli">
+<!-- ================= 背景 ================= -->
+<div class="bg-deep"></div>
+<div class="sun"></div>
+<div class="floor"></div>
+<div class="horizon"></div>
+<canvas id="rain"></canvas>
+
+<div class="circuit tl" aria-hidden="true">
+  <svg viewBox="0 0 440 330" fill="none">
+    <path class="base" d="M0 74 H120 V146 H206 V74 H292 V118" />
+    <path class="base" d="M0 186 H64 V254 H154 V206 H236 V254 H330" />
+    <path class="base" d="M0 130 H34 V96 H86" />
+    <path class="base" d="M150 0 V42 H214" />
+    <circle cx="292" cy="118" r="3" stroke="#00f0ff" stroke-width="1" opacity="0.55" />
+    <circle cx="330" cy="254" r="3" stroke="#00f0ff" stroke-width="1" opacity="0.55" />
+    <circle cx="214" cy="42" r="2.5" stroke="#00f0ff" stroke-width="1" opacity="0.55" />
+    <path class="flow" d="M0 74 H120 V146 H206 V74 H292 V118" />
+    <path class="flow" d="M0 186 H64 V254 H154 V206 H236 V254 H330" />
+  </svg>
+</div>
+
+<div class="circuit br" aria-hidden="true">
+  <svg viewBox="0 0 470 340" fill="none">
+    <path class="base" d="M0 60 H150 V128 H268 V60 H360" />
+    <path class="base" d="M0 200 H90 V272 H200 V214 H300 V272 H400" />
+    <path class="base" d="M240 340 V300 H320" />
+    <circle cx="360" cy="60" r="3" stroke="#00f0ff" stroke-width="1" opacity="0.55" />
+    <circle cx="400" cy="272" r="3" stroke="#00f0ff" stroke-width="1" opacity="0.55" />
+    <path class="flow" d="M0 60 H150 V128 H268 V60 H360" />
+    <path class="flow" d="M0 200 H90 V272 H200 V214 H300 V272 H400" />
+  </svg>
+</div>
+
+<!-- ================= 屏幕叠层 ================= -->
+<div class="hud" aria-hidden="true">
+  <span class="corner tl"></span>
+  <span class="corner tr"></span>
+  <span class="corner bl"></span>
+  <span class="corner br"></span>
+  <span class="edge-x top"></span>
+  <span class="edge-x bot"></span>
+  <span class="edge-y left"></span>
+  <span class="edge-y right"></span>
+  <span class="side-tag l">net · loopback only</span>
+  <span class="side-tag r">dvwa · sql injection lab</span>
+</div>
+
+<div class="sweep"></div>
+<div class="grain"></div>
+<div class="scanlines"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>SQLi Console</h1>
+      <span class="sub">dvwa injection framework</span>
+    </div>
+    <div class="led-group">
+      <span class="led on" id="ledLink"><i></i> link</span>
+      <span class="led" id="ledJob"><i></i> <span id="ledText">idle</span></span>
+      <span class="led hide-sm"><i style="background:#26414d"></i> <span id="coords">x 0000 y 0000</span></span>
+      <span class="led"><i style="background:#26414d"></i> <span id="clock">--:--:--</span></span>
+    </div>
+  </header>
+
+  <div class="stage">
+    <!-- ============ 控制面板 ============ -->
+    <section class="panel">
+      <h2>control panel</h2>
+
+      <div class="modes" id="modes">
+        <button type="button" data-mode="sqli" class="active">sql injection</button>
+        <button type="button" data-mode="brute">brute force</button>
+        <button type="button" data-mode="exec">command exec</button>
+        <button type="button" data-mode="xss">xss reflect</button>
+      </div>
+
+      <div class="field">
+        <label for="target">target url</label>
+        <input type="text" id="target" value="http://127.0.0.1/vulnerabilities/sqli/" spellcheck="false" />
+      </div>
+
+      <div class="field">
+        <label for="cookie">session cookie</label>
+        <input type="text" id="cookie" value="PHPSESSID=m2rf5dqfh939jj93nts9a96fi0" spellcheck="false" />
+      </div>
+
+      <div class="field">
+        <label>security level</label>
+        <div class="levels" id="levels">
+          <button type="button" data-level="low" class="active">low</button>
+          <button type="button" data-level="medium">medium</button>
+          <button type="button" data-level="high">high</button>
+          <button type="button" data-level="all">all</button>
+        </div>
+      </div>
+
+      <div class="row2 only-sqli">
+        <div class="field">
+          <label for="technique">technique</label>
+          <select id="technique">
+            <option value="auto">auto</option>
+            <option value="union">union</option>
+            <option value="boolean">boolean</option>
+            <option value="time">time</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maxRows">max rows</label>
+          <input type="number" id="maxRows" value="10" min="1" max="200" />
+        </div>
+      </div>
+
+      <div class="only-brute">
+        <div class="row2">
+          <div class="field">
+            <label for="bruteMax">max attempts</label>
+            <input type="number" id="bruteMax" value="120" min="1" max="2000" />
+          </div>
+          <div class="field">
+            <label for="bruteOrder">order</label>
+            <select id="bruteOrder">
+              <option value="password">password first</option>
+              <option value="user">user first</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bruteUsers">usernames（留空用内置字典）</label>
+          <input type="text" id="bruteUsers" placeholder="admin,gordonb,root" spellcheck="false" />
+        </div>
+        <div class="field">
+          <label for="brutePasswords">passwords（留空用内置字典）</label>
+          <input type="text" id="brutePasswords" placeholder="password,123456,abc123" spellcheck="false" />
+        </div>
+      </div>
+
+      <div class="only-exec">
+        <div class="field">
+          <label for="execCmd">commands（每行一条，# 开头忽略）</label>
+          <textarea id="execCmd" spellcheck="false" placeholder="whoami&#10;ipconfig&#10;dir">whoami
+ipconfig
+hostname</textarea>
+        </div>
+      </div>
+
+      <div class="only-xss">
+        <div class="field">
+          <label for="xssPayload">payload（每行一条，留空用内置 8 条）</label>
+          <textarea id="xssPayload" spellcheck="false" placeholder="&lt;svg onload=alert('haha')&gt;&#10;&lt;img src=x onerror=alert('haha')&gt;"></textarea>
+        </div>
+      </div>
+
+      <div class="checks">
+        <label class="check only-sqli"><input type="checkbox" id="noDump" /> <span>detect only（不进入利用阶段）</span></label>
+        <label class="check only-brute"><input type="checkbox" id="bruteAll" /> <span>跑完整份字典（命中后不停止）</span></label>
+        <label class="check only-brute"><input type="checkbox" id="bruteShuffle" /> <span>打乱字典顺序</span></label>
+        <label class="check"><input type="checkbox" id="autoLogin" /> <span>auto login（cookie 失效时登录）</span></label>
+        <label class="check"><input type="checkbox" id="verbose" /> <span>verbose（输出细节）</span></label>
+      </div>
+
+      <details class="adv">
+        <summary>advanced</summary>
+        <div class="body">
+          <div class="row2 only-sqli">
+            <div class="field">
+              <label for="db">database override</label>
+              <input type="text" id="db" placeholder="留空自动识别" spellcheck="false" />
+            </div>
+            <div class="field">
+              <label for="readFile">read file</label>
+              <input type="text" id="readFile" placeholder="可选路径" spellcheck="false" />
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field only-sqli">
+              <label for="sleep">sleep (s)</label>
+              <input type="number" id="sleep" value="5" min="1" max="30" />
+            </div>
+            <div class="field">
+              <label for="delay">delay (s)</label>
+              <input type="number" id="delay" value="0" min="0" max="10" step="0.1" />
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="user">login user</label>
+              <input type="text" id="user" value="admin" spellcheck="false" />
+            </div>
+            <div class="field">
+              <label for="password">login pass</label>
+              <input type="password" id="password" value="password" />
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <button class="btn-run" id="runBtn">initiate scan</button>
+      <div class="hint">
+        检测命中后自动进入利用阶段：指纹 → 表/字段 → 数据导出。<br />
+        <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速启动
+      </div>
+    </section>
+
+    <!-- ============ 终端 ============ -->
+    <section class="panel term">
+      <h2>execution log</h2>
+      <div class="term-bar">
+        <span id="jobTag">no job</span>
+        <span class="spacer"></span>
+        <button class="mini on" id="followBtn">follow</button>
+        <button class="mini" id="copyBtn">copy</button>
+        <button class="mini" id="clearBtn">clear</button>
+      </div>
+      <div id="log" class="cursor-line"></div>
+    </section>
+  </div>
+
+  <!-- ============ 结果 ============ -->
+  <section class="results">
+    <div class="stats">
+      <div class="stat" id="stStatus"><div class="k">status</div><div class="v">standby</div></div>
+      <div class="stat" id="stTechnique"><div class="k">technique</div><div class="v">--</div></div>
+      <div class="stat" id="stDb"><div class="k">database</div><div class="v">--</div></div>
+      <div class="stat" id="stTables"><div class="k">tables</div><div class="v">--</div></div>
+      <div class="stat" id="stRequests"><div class="k">requests</div><div class="v">0</div></div>
+      <div class="stat" id="stElapsed"><div class="k">elapsed</div><div class="v">0s</div></div>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+
+    <div class="cols">
+      <div class="box">
+        <h3 id="hStructure">structure</h3>
+        <div id="structure"><div class="empty">// 等待扫描结果</div></div>
+      </div>
+      <div class="box">
+        <h3 id="hDump">data dump</h3>
+        <div id="dump"><div class="empty">// 等待扫描结果</div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>仅用于本地授权测试环境 · dvwa</span>
+    <span>127.0.0.1 only · no telemetry</span>
+  </footer>
+</div>
+
+<div class="ver">sqli console · cyber edition</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------------- 工具 ----------------
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  };
+
+  // ---------------- 状态 ----------------
+  let mode = "sqli";
+  let level = "low";
+  let jobId = null;
+  let cursor = 0;
+  let timer = null;
+  let follow = true;
+  let selectedTab = null;
+
+  const TARGETS = {
+    sqli: "http://127.0.0.1/vulnerabilities/sqli/",
+    brute: "http://127.0.0.1/vulnerabilities/brute/",
+    exec: "http://127.0.0.1/vulnerabilities/exec/",
+    xss: "http://127.0.0.1/vulnerabilities/xss_r/"
+  };
+
+  const MODE_HINTS = {
+    sqli: "检测命中后自动进入利用阶段：指纹 → 表/字段 → 数据导出。Ctrl + Enter 快速启动",
+    brute: "内置常见账号字典，命中后停止；勾选「跑完整份字典」可继续。Ctrl + Enter 快速启动",
+    exec: "自动探测命令分隔符 → 抓系统指纹 → 执行下方命令（每行一条）。Ctrl + Enter 快速启动",
+    xss: "逐条试射 payload，原样反射即为可执行；命中后给出可直接粘贴进浏览器验证的 URL"
+  };
+
+  const MODE_LABELS = {
+    sqli: { db: "database", third: "tables", req: "requests", h1: "structure", h2: "data dump" },
+    brute: { db: "wordlist", third: "hits", req: "attempts", h1: "scan summary", h2: "credentials" },
+    exec: { db: "separator", third: "user", req: "requests", h1: "scan summary", h2: "command output" },
+    xss: { db: "verdict", third: "payload", req: "requests", h1: "scan summary", h2: "reflection" }
+  };
+
+  // ---------------- 常驻数据雨（持续下落 + 拖尾） ----------------
+  (function rain() {
+    const canvas = $("rain");
+    const ctx = canvas.getContext("2d");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const glyphs = "01ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789ABCDEF#$%&*+=<>/\\|()[]{}ΣΛΞΠ".split("");
+    const pick = (list) => list[(Math.random() * list.length) | 0];
+
+    // 远景层慢而淡，近景层快而亮
+    const LAYERS = [
+      { size: 12, speed: 0.42, alpha: 0.30, color: "#0c7c92", head: "#7fe9ff", cols: [] },
+      { size: 17, speed: 0.92, alpha: 0.85, color: "#1ad4ea", head: "#d9fbff", cols: [] }
+    ];
+
+    let viewW = 0, viewH = 0;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      // 显式锁定元素尺寸＝视口尺寸，避免 canvas 作为替换元素按内在尺寸伸展
+      canvas.style.width = viewW + "px";
+      canvas.style.height = viewH + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.textBaseline = "top";
+      LAYERS.forEach((layer, index) => {
+        const count = Math.ceil(viewW / layer.size);
+        const rows = Math.ceil(viewH / layer.size);
+        layer.cols = new Array(count).fill(0).map((_, i) => ({
+          x: i * layer.size + (index === 1 ? 2 : 0),
+          row: Math.random() * rows,                    // 初始铺满，开场就是"常驻"状态
+          speed: layer.speed * (0.65 + Math.random() * 0.85),
+          hot: Math.random() > 0.93                     // 少量洋红列做点缀
+        }));
+      });
+      ctx.clearRect(0, 0, viewW, viewH);
+    }
+
+    function frame() {
+      // 用 destination-out 做拖尾：画布保持透明，
+      // 背后的网格地板 / 地平线不会被一层黑色压暗，雨点直接叠在背景上
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.085)";
+      ctx.fillRect(0, 0, viewW, viewH);
+      ctx.globalCompositeOperation = "source-over";
+      for (const layer of LAYERS) {
+        ctx.font = layer.size + "px monospace";
+        for (const col of layer.cols) {
+          const y = col.row * layer.size;
+          if (y > -layer.size && y < viewH) {
+            const roll = Math.random();
+            ctx.globalAlpha = layer.alpha;
+            ctx.fillStyle = col.hot
+              ? (roll > 0.55 ? "#ff2bd6" : layer.color)
+              : (roll > 0.9 ? layer.head : layer.color);
+            ctx.fillText(pick(glyphs), col.x, y);
+            ctx.globalAlpha = 1;
+          }
+          col.row += col.speed;
+          const below = col.row * layer.size;
+          if (below > viewH + layer.size * 60) {
+            col.row = -Math.random() * 24;              // 硬性回收，防止跑飞
+          } else if (below > viewH && Math.random() > 0.97) {
+            col.row = -Math.random() * 24;              // 错峰重入，避免整排同时落下
+          }
+        }
+      }
+    }
+
+    // 预热若干帧，让进场时已有完整拖尾
+    function warmup(times) {
+      for (let i = 0; i < times; i++) frame();
+    }
+
+    resize();
+    warmup(34);
+
+    let pending = null;
+    window.addEventListener("resize", () => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => { resize(); warmup(34); }, 180);
+    });
+
+    if (!reduce) {
+      const FRAME_MS = 52;                              // ≈19fps，顺滑且省电
+      let last = 0;
+      const loop = (ts) => {
+        if (!last) last = ts;
+        if (ts - last >= FRAME_MS) {
+          last = ts;
+          frame();
+        }
+        requestAnimationFrame(loop);                     // 后台标签页自动暂停
+      };
+      requestAnimationFrame(loop);
+    }
+  })();
+
+  // ---------------- 时钟 + 坐标读数 ----------------
+  setInterval(() => {
+    const d = new Date();
+    $("clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
+      .map((n) => String(n).padStart(2, "0")).join(":");
+  }, 1000);
+
+  (function coords() {
+    const node = $("coords");
+    const pad = (n) => String(Math.max(0, n) | 0).padStart(4, "0");
+    let queued = false;
+    document.addEventListener("mousemove", (ev) => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        node.textContent = "x " + pad(ev.clientX) + " y " + pad(ev.clientY);
+      });
+    }, { passive: true });
+  })();
+
+  // ---------------- 日志 ----------------
+  function appendEvents(events) {
+    if (!events || !events.length) return;
+    const log = $("log");
+    const frag = document.createDocumentFragment();
+    for (const ev of events) {
+      const line = el("span", "ln " + (ev.kind || "plain"));
+      line.appendChild(el("span", "ts", "[" + (ev.t ?? 0).toFixed(2) + "]"));
+      line.appendChild(document.createTextNode(ev.text ?? ""));
+      frag.appendChild(line);
+    }
+    log.appendChild(frag);
+    while (log.childElementCount > 4000) log.removeChild(log.firstElementChild);
+    if (follow) log.scrollTop = log.scrollHeight;
+  }
+
+  function sysLine(text, kind) {
+    appendEvents([{ t: 0, kind: kind || "plain", text: text }]);
+  }
+
+  function clearLog() {
+    $("log").textContent = "";
+    $("log").classList.add("cursor-line");
+  }
+
+  // ---------------- 状态灯 ----------------
+  function setJobState(state, text) {
+    const led = $("ledJob");
+    led.className = "led " + (state === "running" ? "busy" : state === "done" ? "on" : state === "error" ? "bad" : "");
+    $("ledText").textContent = text || state;
+  }
+
+  function setRunButton(mode) {
+    const btn = $("runBtn");
+    if (mode === "running") {
+      btn.classList.add("running");
+      btn.textContent = "restart scan";
+      btn.title = "任务进行中，点击可用新任务替换";
+    } else {
+      btn.classList.remove("running");
+      btn.textContent = "initiate scan";
+      btn.title = "";
+    }
+  }
+
+  function setStatusStat(text, cls) {
+    const box = $("stStatus");
+    box.className = "stat" + (cls ? " " + cls : "");
+    box.querySelector(".v").textContent = text;
+  }
+
+  // ---------------- 启动扫描 ----------------
+  function collect() {
+    const payload = {
+      mode: mode,
+      target: $("target").value.trim(),
+      cookie: $("cookie").value.trim(),
+      level: level,
+      auto_login: $("autoLogin").checked,
+      verbose: $("verbose").checked,
+      delay: Number($("delay").value) || 0,
+      user: $("user").value.trim() || "admin",
+      password: $("password").value || "password"
+    };
+    if (mode === "brute") {
+      payload.brute_users = $("bruteUsers").value.trim();
+      payload.brute_passwords = $("brutePasswords").value.trim();
+      payload.brute_max = Number($("bruteMax").value) || 120;
+      payload.brute_order = $("bruteOrder").value;
+      payload.brute_all = $("bruteAll").checked;
+      payload.brute_shuffle = $("bruteShuffle").checked;
+    } else if (mode === "exec") {
+      payload.exec_cmd = $("execCmd").value;
+    } else if (mode === "xss") {
+      payload.xss_payload = $("xssPayload").value;
+    } else {
+      payload.technique = $("technique").value;
+      payload.max_rows = Number($("maxRows").value) || 10;
+      payload.no_dump = $("noDump").checked;
+      payload.db = $("db").value.trim();
+      payload.read_file = $("readFile").value.trim();
+      payload.sleep = Number($("sleep").value) || 5;
+    }
+    return payload;
+  }
+
+  async function startScan() {
+    setRunButton("running");
+    setJobState("running", "running");
+    setStatusStat("running");
+    clearResults();
+    clearLog();
+    sysLine("// 初始化扫描任务 ...", "info");
+
+    let res;
+    try {
+      res = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collect())
+      });
+    } catch (err) {
+      sysLine("[-] 无法连接后端: " + err, "err");
+      setJobState("error", "offline");
+      setRunButton("idle");
+      return;
+    }
+
+    if (!res.ok) {
+      let msg = "HTTP " + res.status;
+      try { const data = await res.json(); msg = data.error || msg; } catch (_) {}
+      sysLine("[-] 启动失败: " + msg, "err");
+      setJobState("error", "failed");
+      setRunButton("idle");
+      return;
+    }
+
+    const data = await res.json();
+    jobId = data.job_id;
+    cursor = 0;
+    $("jobTag").textContent = "job " + jobId;
+    stopPolling();
+    poll();
+    timer = setInterval(poll, 400);
+  }
+
+  function stopPolling() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  // ---------------- 轮询 ----------------
+  async function poll() {
+    if (!jobId) return;
+    let res;
+    try {
+      res = await fetch("/api/job/" + jobId + "?cursor=" + cursor, { cache: "no-store" });
+    } catch (_) {
+      return;
+    }
+    if (!res.ok) return;
+
+    const data = await res.json();
+    appendEvents(data.events);
+    cursor = data.cursor;
+    $("stElapsed").querySelector(".v").textContent = (data.elapsed ?? 0) + "s";
+
+    if (data.status === "running") return;
+
+    stopPolling();
+    setRunButton("idle");
+    $("log").classList.remove("cursor-line");
+    setJobState(data.status === "error" ? "error" : "done", data.status);
+    if (data.error) sysLine("[-] " + String(data.error).split("\n")[0], "err");
+    renderResults(data.levels || {});
+  }
+
+  // ---------------- 结果渲染 ----------------
+  function setStat(id, label, value) {
+    const box = $(id);
+    if (!box) return;
+    const k = box.querySelector(".k");
+    const v = box.querySelector(".v");
+    if (k && label) k.textContent = label;
+    if (v) v.textContent = value;
+  }
+
+  function clearResults() {
+    $("tabs").textContent = "";
+    $("structure").innerHTML = '<div class="empty">// 正在获取 ...</div>';
+    $("dump").innerHTML = '<div class="empty">// 正在获取 ...</div>';
+    const labels = MODE_LABELS[mode] || MODE_LABELS.sqli;
+    setStat("stTechnique", "technique", "--");
+    setStat("stDb", labels.db, "--");
+    setStat("stTables", labels.third, "--");
+    setStat("stRequests", labels.req, "0");
+    const h1 = document.getElementById("hStructure");
+    const h2 = document.getElementById("hDump");
+    if (h1) h1.textContent = labels.h1;
+    if (h2) h2.textContent = labels.h2;
+  }
+
+  function renderResults(levels) {
+    const entries = Object.entries(levels);
+    $("tabs").textContent = "";
+    if (!entries.length) {
+      setStatusStat("no data");
+      return;
+    }
+
+    const vuln = entries.filter(([, e]) => e && e.vulnerable);
+    const first = (vuln.length ? vuln[0][0] : entries[0][0]);
+    selectedTab = selectedTab && levels[selectedTab] ? selectedTab : first;
+
+    for (const [name, entry] of entries) {
+      const tab = el("button", "tab" + (name === selectedTab ? " active" : "") + (entry && entry.vulnerable ? " flag" : ""));
+      tab.appendChild(el("span", "dot"));
+      tab.appendChild(document.createTextNode(name));
+      tab.addEventListener("click", () => {
+        selectedTab = name;
+        renderResults(levels);
+      });
+      $("tabs").appendChild(tab);
+    }
+
+    renderEntry(levels[selectedTab] || {});
+  }
+
+  function renderEntry(entry) {
+    const vulnerable = !!entry.vulnerable;
+    setStatusStat(vulnerable ? "vulnerable" : (entry.error ? "error" : "secure"), vulnerable ? "vuln" : (entry.error ? "" : "safe"));
+
+    if (entry.mode === "brute") {
+      const wl = entry.wordlist || {};
+      setStat("stTechnique", "technique", entry.technique || "dictionary");
+      setStat("stDb", "wordlist", wl.users != null ? wl.users + " x " + wl.passwords : "内置");
+      setStat("stTables", "hits", String(entry.hit_count != null ? entry.hit_count : (entry.hits || []).length));
+      setStat("stRequests", "attempts", String(entry.tried != null ? entry.tried : 0));
+      renderStructure(entry);
+      renderDump(entry);
+      return;
+    }
+
+    if (entry.mode === "exec") {
+      const info = entry.info || {};
+      setStat("stTechnique", "technique", entry.technique || "command injection");
+      setStat("stDb", "separator", entry.separator || (entry.vulnerable ? "?" : "none"));
+      setStat("stTables", "user", info.user || "--");
+      setStat("stRequests", "requests", String(entry.requests != null ? entry.requests : 0));
+      renderStructure(entry);
+      renderDump(entry);
+      return;
+    }
+
+    if (entry.mode === "xss") {
+      setStat("stTechnique", "technique", entry.technique || "reflected xss");
+      setStat("stDb", "verdict", entry.verdict || (entry.error ? "error" : "none"));
+      setStat("stTables", "payload", entry.payload || "--");
+      setStat("stRequests", "requests", String(entry.requests != null ? entry.requests : 0));
+      renderStructure(entry);
+      renderDump(entry);
+      return;
+    }
+
+    setStat("stTechnique", "technique", entry.technique || (entry.error ? "error" : "none"));
+    setStat("stDb", "database", entry.database || "--");
+    const tables = entry.tables || [];
+    setStat("stTables", "tables", tables.length ? String(tables.length) : "--");
+    setStat("stRequests", "requests", String(entry.requests != null ? entry.requests : 0));
+
+    renderStructure(entry);
+    renderDump(entry);
+  }
+
+  function renderBruteSummary(host, entry) {
+    if (entry.error) {
+      host.appendChild(el("div", "empty", "// 错误: " + entry.error));
+      return;
+    }
+    const wl = entry.wordlist || {};
+    const rows = [
+      ["target", entry.target || "--"],
+      ["level", entry.level || "--"],
+      ["wordlist", (wl.users != null ? wl.users : "?") + " 用户 x " + (wl.passwords != null ? wl.passwords : "?") + " 密码 = " + (wl.combos != null ? wl.combos : entry.total || "?") + " 组"],
+      ["order", wl.order === "user" ? "用户优先" : "密码优先"],
+      ["csrf", entry.csrf ? "high 级别，已自动处理 user_token" : "该级别不需要"],
+      ["tried", (entry.tried != null ? entry.tried : 0) + " 次 / 共 " + (entry.total != null ? entry.total : "?") + " 组"],
+      ["elapsed", String(entry.elapsed != null ? entry.elapsed : 0) + "s"]
+    ];
+    for (const pair of rows) {
+      const row = el("div", "fl");
+      row.appendChild(el("b", "", pair[0]));
+      row.appendChild(el("i", "", pair[1]));
+      host.appendChild(row);
+    }
+    host.appendChild(
+      el("span", "badge " + (entry.vulnerable ? "vuln" : "safe"),
+        entry.vulnerable ? "credentials found" : "no hit")
+    );
+
+    // 命中后把用户名/密码逐字段精确列出（点击即全选，可直接复制）
+    if ((entry.hits || []).length) {
+      const box = el("div", "creds");
+      box.appendChild(el("div", "creds-title", "cracked credentials"));
+      for (const hit of entry.hits) {
+        const line = el("div", "creds-line");
+        line.appendChild(el("span", "creds-k", "username"));
+        line.appendChild(el("span", "creds-v", hit.username || ""));
+        box.appendChild(line);
+
+        const line2 = el("div", "creds-line");
+        line2.appendChild(el("span", "creds-k", "password"));
+        line2.appendChild(el("span", "creds-v pw", hit.password || ""));
+        box.appendChild(line2);
+
+        const line3 = el("div", "creds-line");
+        line3.appendChild(el("span", "creds-k", "attempt"));
+        line3.appendChild(el("span", "creds-v", "第 " + (hit.attempt != null ? hit.attempt : "?") + " 次尝试"));
+        box.appendChild(line3);
+
+        if (hit.avatar) {
+          const line4 = el("div", "creds-line");
+          line4.appendChild(el("span", "creds-k", "avatar"));
+          line4.appendChild(el("span", "creds-v", hit.avatar));
+          box.appendChild(line4);
+        }
+        box.appendChild(el("div", "creds-line"));
+      }
+      host.insertBefore(box, host.firstChild);
+    }
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      sysLine("[+] 已复制: " + text, "ok");
+    } catch (_) {
+      sysLine("[!] 剪贴板不可用，请手动选中复制", "warn");
+    }
+  }
+
+  function renderBruteHits(host, entry) {
+    const hits = entry.hits || [];
+    if (!hits.length) {
+      host.appendChild(el("div", "empty", "// 字典跑完未命中（" + (entry.tried != null ? entry.tried : 0) + " 次尝试）"));
+      return;
+    }
+    const table = el("table", "dump");
+    const thead = el("thead");
+    const trh = el("tr");
+    for (const col of ["#", "username", "password", "attempt", ""]) trh.appendChild(el("th", "", col));
+    thead.appendChild(trh);
+    table.appendChild(thead);
+
+    const tbody = el("tbody");
+    hits.forEach((hit, index) => {
+      const tr = el("tr");
+      tr.appendChild(el("td", "", String(index + 1)));
+      tr.appendChild(el("td", "", hit.username || ""));
+      tr.appendChild(el("td", "pw", hit.password || ""));
+      tr.appendChild(el("td", "", String(hit.attempt != null ? hit.attempt : "")));
+
+      const act = el("td");
+      const btn = el("button", "mini", "copy");
+      btn.title = "复制 用户名:密码";
+      btn.addEventListener("click", () => copyText((hit.username || "") + ":" + (hit.password || "")));
+      act.appendChild(btn);
+      tr.appendChild(act);
+
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    host.appendChild(table);
+  }
+
+  function renderRceSummary(host, entry) {
+    if (entry.error) {
+      host.appendChild(el("div", "empty", "// " + entry.error));
+    }
+    const info = entry.info || {};
+    const rows = [
+      ["target", entry.target || "--"],
+      ["level", entry.level || "--"],
+      ["injectable", entry.vulnerable ? "yes" : "no"],
+      ["separator", entry.separator || "-"],
+      ["payload", entry.payload_template || "-"],
+      ["os", info.os || "-"],
+      ["version", info.ver || "-"],
+      ["user", info.user || "-"],
+      ["host", info.host || "-"],
+      ["cwd", info.cwd || "-"],
+      ["requests", String(entry.requests != null ? entry.requests : 0)],
+      ["elapsed", String(entry.elapsed != null ? entry.elapsed : 0) + "s"]
+    ];
+    for (const pair of rows) {
+      const row = el("div", "fl");
+      row.appendChild(el("b", "", pair[0]));
+      row.appendChild(el("i", "", pair[1]));
+      host.appendChild(row);
+    }
+    host.appendChild(
+      el("span", "badge " + (entry.vulnerable ? "vuln" : "safe"),
+        entry.vulnerable ? "injectable" : "blocked")
+    );
+    if (info.privileged) {
+      host.appendChild(el("div", "empty", "// 当前账号具有高权限（system / administrator / root）"));
+    }
+  }
+
+  function renderRceOutput(host, entry) {
+    const outputs = entry.outputs || [];
+    if (!outputs.length) {
+      host.appendChild(el("div", "empty", "// 没有执行命令（只做了检测与指纹）"));
+      return;
+    }
+    for (const item of outputs) {
+      const box = el("div", "cmdout");
+      box.appendChild(el("div", "cmdout-head", "> " + (item.cmd || "")));
+      box.appendChild(el("pre", "cmdout-body", item.output || "（无输出）"));
+      host.appendChild(box);
+    }
+  }
+
+  function renderXssSummary(host, entry) {
+    if (entry.error) {
+      host.appendChild(el("div", "empty", "// " + entry.error));
+    }
+    const info = entry.info || {};
+    const flt = entry.filter || {};
+    const rows = [
+      ["target", entry.target || "--"],
+      ["level", entry.level || "--"],
+      ["param", entry.param || "name"],
+      ["verdict", entry.verdict || "-"],
+      ["payload", entry.payload || "-"],
+      ["allowed tags", (flt.allowed_tags || []).join(", ") || "-"],
+      ["blocked tags", (flt.blocked_tags || []).join(", ") || "-"],
+      ["escape angle", flt.escape_angle ? "yes" : "no"],
+      ["case sensitive", flt.case_sensitive ? "yes" : "no"],
+      ["single pass", flt.single_pass ? "yes" : "no"],
+      ["x-xss-protection", info.xss_protection || "-"],
+      ["requests", String(entry.requests != null ? entry.requests : 0)],
+      ["elapsed", String(entry.elapsed != null ? entry.elapsed : 0) + "s"]
+    ];
+    for (const pair of rows) {
+      const row = el("div", "fl");
+      row.appendChild(el("b", "", pair[0]));
+      row.appendChild(el("i", "", pair[1]));
+      host.appendChild(row);
+    }
+
+    if (entry.poc_url) {
+      host.appendChild(el("div", "empty", "// 浏览器打开下面的 URL 会弹出 alert('haha')"));
+      const link = el("a", "poc-url", entry.poc_url);
+      link.href = entry.poc_url;
+      link.target = "_blank";
+      link.rel = "noreferrer noopener";
+      host.appendChild(link);
+    }
+
+    host.appendChild(
+      el("span", "badge " + (entry.vulnerable ? "vuln" : "safe"),
+        entry.vulnerable ? "executable" : "not exploitable")
+    );
+    if (info.waf) {
+      host.appendChild(el("div", "empty", "// 响应头命中 WAF 特征: " + info.waf));
+    }
+  }
+
+  function renderXssResults(host, entry) {
+    const results = entry.results || [];
+    if (!results.length) {
+      host.appendChild(el("div", "empty", "// 没有 payload 结果"));
+      return;
+    }
+    const table = el("table", "dump");
+    const thead = el("thead");
+    const headRow = el("tr");
+    for (const title of ["#", "payload", "verdict", "detail"]) {
+      headRow.appendChild(el("th", "", title));
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = el("tbody");
+    results.forEach((item, index) => {
+      const tr = el("tr");
+      tr.appendChild(el("td", "", String(index + 1)));
+      tr.appendChild(el("td", "payload", item.payload || ""));
+      const verdictCell = el("td", "");
+      verdictCell.appendChild(
+        el("span", "badge " + (item.verdict === "executable" ? "vuln" : "safe"),
+          item.verdict || "-")
+      );
+      tr.appendChild(verdictCell);
+      tr.appendChild(el("td", "", item.detail || item.note || ""));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    host.appendChild(table);
+  }
+
+  function renderStructure(entry) {
+    const host = $("structure");
+    host.textContent = "";
+
+    if (entry.mode === "brute") {
+      renderBruteSummary(host, entry);
+      return;
+    }
+
+    if (entry.mode === "exec") {
+      renderRceSummary(host, entry);
+      return;
+    }
+
+    if (entry.mode === "xss") {
+      renderXssSummary(host, entry);
+      return;
+    }
+
+    if (entry.error) {
+      host.appendChild(el("div", "empty", "// 错误: " + entry.error));
+      return;
+    }
+    if (!entry.vulnerable) {
+      const badge = el("span", "badge safe", "secure");
+      host.appendChild(badge);
+      host.appendChild(el("div", "empty", "// 该级别未发现注入"));
+      return;
+    }
+
+    const head = el("div", "fl");
+    head.appendChild(el("b", "", "database"));
+    head.appendChild(el("i", "", entry.database || "(unknown)"));
+    if (entry.database_confirmed === true) head.appendChild(el("em", "", "confirmed"));
+    host.appendChild(head);
+
+    const meta = entry.info || {};
+    for (const [key, value] of Object.entries(meta)) {
+      if (key === "数据库名") continue;
+      const row = el("div", "fl");
+      row.appendChild(el("b", "", key));
+      row.appendChild(el("i", "", value));
+      host.appendChild(row);
+    }
+
+    if ((entry.databases || []).length) {
+      const row = el("div", "fl");
+      row.appendChild(el("b", "", "databases"));
+      row.appendChild(el("i", "", entry.databases.join(", ")));
+      host.appendChild(row);
+    }
+
+    const structure = entry.structure || {};
+    const names = Object.keys(structure);
+    if (!names.length) {
+      host.appendChild(el("div", "empty", "// 未枚举到表结构"));
+      return;
+    }
+
+    for (const name of names) {
+      const info = structure[name] || {};
+      const block = el("div", "tbl");
+      const title = el("div", "tname", "▸ " + name + " ");
+      title.appendChild(el("span", "", "(" + (info.fields || []).length + " fields" + (info.rows != null ? ", " + info.rows + " rows" : "") + ")"));
+      block.appendChild(title);
+
+      for (const field of (info.fields || [])) {
+        const row = el("div", "fl");
+        row.appendChild(el("b", "", field.name || "?"));
+        row.appendChild(el("i", "", field.type || "?"));
+        const flags = [];
+        if (field.nullable === "NO") flags.push("NOT NULL");
+        if (field.key) flags.push(field.key);
+        if (flags.length) row.appendChild(el("em", "", flags.join(" · ")));
+        block.appendChild(row);
+      }
+      host.appendChild(block);
+    }
+  }
+
+  function renderDump(entry) {
+    const host = $("dump");
+    host.textContent = "";
+
+    if (entry.mode === "brute") {
+      renderBruteHits(host, entry);
+      return;
+    }
+
+    if (entry.mode === "exec") {
+      renderRceOutput(host, entry);
+      return;
+    }
+
+    if (entry.mode === "xss") {
+      renderXssResults(host, entry);
+      return;
+    }
+
+    if (entry.error || !entry.vulnerable) {
+      host.appendChild(el("div", "empty", "// 无可导出数据"));
+      return;
+    }
+
+    const dumps = entry.dumps || {};
+    const names = Object.keys(dumps);
+    if (!names.length) {
+      host.appendChild(el("div", "empty", "// 无导出数据（可能使用了 detect only）"));
+      return;
+    }
+
+    for (const name of names) {
+      const info = dumps[name] || {};
+      const columns = info.columns || [];
+      const rows = info.rows || [];
+
+      const title = el("div", "tname", "▸ " + name + " ");
+      title.appendChild(el("span", "", rows.length + " / " + (info.count ?? "?") + " rows"));
+      host.appendChild(title);
+
+      if (!rows.length) {
+        host.appendChild(el("div", "empty", "// 该表未取到行"));
+        continue;
+      }
+
+      const table = el("table", "dump");
+      const thead = el("thead");
+      const trh = el("tr");
+      for (const col of columns) trh.appendChild(el("th", "", col));
+      thead.appendChild(trh);
+      table.appendChild(thead);
+
+      const tbody = el("tbody");
+      for (const row of rows) {
+        const tr = el("tr");
+        for (const col of columns) {
+          const td = el("td", /pass|hash|secret/i.test(col) ? "pw" : "", row[col] ?? "");
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      host.appendChild(table);
+    }
+  }
+
+  // ---------------- 事件绑定 ----------------
+  $("modes").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-mode]");
+    if (!btn) return;
+    mode = btn.dataset.mode;
+    for (const b of $("modes").querySelectorAll("button")) {
+      b.classList.toggle("active", b === btn);
+    }
+    document.body.dataset.mode = mode;
+
+    // 目标地址跟着切换：仅当当前值还是其它模式的默认地址时才替换，避免覆盖手输
+    const input = $("target");
+    const current = input.value.trim();
+    const isOtherDefault = Object.keys(TARGETS).some(
+      (key) => key !== mode && TARGETS[key] === current
+    );
+    if (!current || isOtherDefault) {
+      input.value = TARGETS[mode];
+    }
+
+    const hint = document.querySelector(".hint");
+    if (hint) {
+      hint.textContent = MODE_HINTS[mode] || "";
+    }
+    clearResults();
+  });
+
+  $("levels").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-level]");
+    if (!btn) return;
+    level = btn.dataset.level;
+    for (const b of $("levels").querySelectorAll("button")) b.classList.toggle("active", b === btn);
+  });
+
+  $("runBtn").addEventListener("click", startScan);
+
+  $("followBtn").addEventListener("click", () => {
+    follow = !follow;
+    $("followBtn").classList.toggle("on", follow);
+    if (follow) $("log").scrollTop = $("log").scrollHeight;
+  });
+
+  $("copyBtn").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("log").innerText);
+      sysLine("[+] 日志已复制到剪贴板", "ok");
+    } catch (_) {
+      sysLine("[!] 剪贴板不可用", "warn");
+    }
+  });
+
+  $("clearBtn").addEventListener("click", clearLog);
+
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      ev.preventDefault();
+      startScan();
+    }
+  });
+
+  // 后端在线检查
+  fetch("/api/health")
+    .then((r) => r.json())
+    .then((d) => {
+      $("ledLink").title = "backend v" + (d.version || "?");
+      sysLine("// SQLi Console link ok · backend v" + (d.version || "?"), "info");
+      sysLine("// 选择难度后点击 INITIATE SCAN 开始", "plain");
+    })
+    .catch(() => {
+      $("ledLink").className = "led bad";
+      $("ledText").textContent = "offline";
+      sysLine("[-] 后端未响应，请确认 webui.py 正在运行", "err");
+    });
+})();
+</script>
+</body>
+</html>

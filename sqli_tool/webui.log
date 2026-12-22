@@ -1,0 +1,29 @@
+[2026-12-08 10:35:59] start argv=['--selftest'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 10:36:00] selftest exit=0
+[2026-12-08 10:37:39] start argv=['--open'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 10:37:39] launching host=127.0.0.1 port=8770 open=True
+[2026-12-08 10:37:39] serving http://127.0.0.1:8770/ pid=148 python=3.13.1
+[2026-12-08 10:39:58] start argv=['--open'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 10:39:58] launching host=127.0.0.1 port=8770 open=True
+[2026-12-08 10:39:58] serving http://127.0.0.1:8770/ pid=16972 python=3.13.1
+[2026-12-08 10:39:59] self probe ok: {"ok": true, "version": "1.0.0"}
+[2026-12-08 10:59:12] start argv=['--selftest'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 10:59:13] selftest exit=0
+[2026-12-08 10:59:28] start argv=['--open'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 10:59:28] launching host=127.0.0.1 port=8770 open=True
+[2026-12-08 10:59:28] serving http://127.0.0.1:8770/ pid=16072 python=3.13.1
+[2026-12-08 10:59:29] self probe ok: {"ok": true, "version": "1.0.0"}
+[2026-12-08 11:16:26] start argv=['--selftest'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 11:16:27] selftest exit=0
+[2026-12-08 11:19:47] start argv=['--open'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 11:19:47] launching host=127.0.0.1 port=8770 open=True
+[2026-12-08 11:19:47] serving http://127.0.0.1:8770/ pid=16964 python=3.13.1
+[2026-12-08 11:19:48] self probe ok: {"ok": true, "version": "1.0.0"}
+[2026-12-08 15:13:54] start argv=['--open'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 15:13:54] launching host=127.0.0.1 port=8770 open=True
+[2026-12-08 15:13:54] serving http://127.0.0.1:8770/ pid=16284 python=3.13.1
+[2026-12-08 15:13:55] self probe ok: {"ok": true, "version": "1.0.0"}
+[2026-12-08 16:04:17] start argv=['--open'] cwd=C:\phpstudy_pro\WWW\sqli_tool
+[2026-12-08 16:04:18] launching host=127.0.0.1 port=8770 open=True
+[2026-12-08 16:04:18] serving http://127.0.0.1:8770/ pid=4464 python=3.13.1
+[2026-12-08 16:04:18] self probe ok: {"ok": true, "version": "1.0.0"}
